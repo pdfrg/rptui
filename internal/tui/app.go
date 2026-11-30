@@ -2089,7 +2089,7 @@ func (m Model) handleKeyPress(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, statusCmd
 
-	case "0", "1", "2", "3", "4", "5", "6", "7":
+	case "0", "1", "2", "3", "4", "5", "6", "7", "8":
 		// Station hotkeys — disabled in offline and jukebox mode
 		if m.offlineMode || m.jukeboxMode {
 			return m, nil
@@ -2103,6 +2103,7 @@ func (m Model) handleKeyPress(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			"5": 5,
 			"6": 945,
 			"7": 9,
+			"8": 13,
 		}
 		station := stationMap[msg.String()]
 		return m.switchStation(station)

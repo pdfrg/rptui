@@ -18,6 +18,7 @@ var StationNames = map[int]string{
 	3:   "The Globe",
 	5:   "Beyond...",
 	9:   "Velvet",
+	13:  "ParaSoul",
 	42:  "Serenity",
 	99:  "My Paradise",
 	945: "KFAT",
@@ -35,7 +36,7 @@ var BitrateNames = map[int]string{
 type Config struct {
 	path                  string
 	unsupportedChan       int
-	Channel               int    `toml:"channel" comment:"default station for new sessions\nchanges made in app are saved to file and retained on restart\n0=Main, 1=Mellow, 2=Rock, 3=Globe, 42=Serenity, 5=Beyond, 9=Velvet, 945=KFAT (default: 0)"`
+	Channel               int    `toml:"channel" comment:"default station for new sessions\nchanges made in app are saved to file and retained on restart\n0=Main, 1=Mellow, 2=Rock, 3=Globe, 42=Serenity, 5=Beyond, 9=Velvet, 13=ParaSoul, 945=KFAT (default: 0)"`
 	Bitrate               int    `toml:"bitrate" comment:"1=64k AAC, 2=128k AAC, 3=320k AAC, 4=FLAC (default: 3)"`
 	ShowAlbumArt          bool   `toml:"show_album_art" comment:"display album art for each song\nuses the best supported image protocol with auto fallback\nkitty > iterm2 > sixel > unicode (default: true)"`
 	CopyAlbumArt          bool   `toml:"copy_album_art" comment:"save album art to file, useful for desktop/statusbar widgets (default: false)"`

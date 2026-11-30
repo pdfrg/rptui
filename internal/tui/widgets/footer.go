@@ -108,6 +108,7 @@ func NewFooter(accentStyle, mutedStyle lipgloss.Style) *Footer {
 			{Key: "5", Icon: "", Label: "Beyond"},
 			{Key: "6", Icon: "", Label: "KFAT"},
 			{Key: "7", Icon: "", Label: "Velvet"},
+			{Key: "8", Icon: "", Label: "ParaSoul"},
 		},
 		miniKeys: []KeyBinding{
 			{Key: "Space", Icon: "󰐎", Label: ""},
