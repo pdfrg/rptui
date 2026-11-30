@@ -40,3 +40,5 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         LASTFM_KEY: ${{ secrets.LASTFM_KEY }}
         LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+        LIBREFM_KEY: ${{ secrets.LIBREFM_KEY }}
+        LIBREFM_SECRET: ${{ secrets.LIBREFM_SECRET }}

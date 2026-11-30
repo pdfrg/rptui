@@ -61,6 +61,7 @@ type Config struct {
 
 	// Scrobble services
 	LastFM       LastFMConfig       `toml:"lastfm" comment:"Last.fm scrobbling\nrun 'rptui --lastfm-auth' once to obtain a session key"`
+	LibreFM      LibreFMConfig      `toml:"librefm" comment:"Libre.fm scrobbling\nrun 'rptui --librefm-auth' once to obtain a session key\napi_key/shared_secret are optional when compiled in\nget an API key at: https://libre.fm/api-keys.php"`
 	ListenBrainz ListenBrainzConfig `toml:"listenbrainz" comment:"ListenBrainz scrobbling\ntoken found at: https://listenbrainz.org/profile/"`
 
 	// Lidarr integration
@@ -118,6 +119,17 @@ type JukeboxConfig struct {
 type LastFMConfig struct {
 	Enabled    bool   `toml:"enabled" comment:"enable Last.fm scrobbling (default: false)"`
 	SessionKey string `toml:"session_key" comment:"obtained via 'rptui --lastfm-auth' (default: '')"`
+}
+
+// LibreFMConfig holds Libre.fm scrobble settings.
+// APIKey and SharedSecret are optional overrides for the app credentials
+// compiled into the binary; they let self-builders use their own API key
+// without rebuilding.
+type LibreFMConfig struct {
+	Enabled      bool   `toml:"enabled" comment:"enable Libre.fm scrobbling (default: false)"`
+	SessionKey   string `toml:"session_key" comment:"obtained via 'rptui --librefm-auth' (default: '')"`
+	APIKey       string `toml:"api_key" comment:"optional app API key override (default: built-in value)"`
+	SharedSecret string `toml:"shared_secret" comment:"optional app shared secret override (default: built-in value)"`
 }
 
 // ListenBrainzConfig holds ListenBrainz scrobble settings

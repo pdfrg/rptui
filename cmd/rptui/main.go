@@ -59,6 +59,9 @@ func main() {
 		case "--lastfm-auth":
 			handleLastFMAuth()
 			return
+		case "--librefm-auth":
+			handleLibreFMAuth()
+			return
 		case "--rp-auth":
 			handleRPAuth()
 			return
@@ -263,6 +266,27 @@ func handleLastFMAuth() {
 		os.Exit(1)
 	}
 	fmt.Println("Session key saved to config. Last.fm scrobbling is now enabled.")
+}
+
+// handleLibreFMAuth handles the --librefm-auth flag.
+func handleLibreFMAuth() {
+	cfg, err := config.NewConfig()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error loading config: %v\n", err)
+		os.Exit(1)
+	}
+	sessionKey, err := api.LibreFMDoAuth(cfg)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+	cfg.LibreFM.SessionKey = sessionKey
+	cfg.LibreFM.Enabled = true
+	if err := cfg.Save(); err != nil {
+		fmt.Fprintf(os.Stderr, "Error saving config: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Println("Session key saved to config. Libre.fm scrobbling is now enabled.")
 }
 
 // handleRPAuth handles the --rp-auth flag for interactive RP login
@@ -827,6 +851,7 @@ ACTIONS:
   --setup-dj-skip    Download TVSM model for DJ speech skipping
 	                    (~2.5GB Python dependencies, 10-20 min install time)
     --lastfm-auth           Run Last.fm OAuth authentication flow and save session key
+    --librefm-auth          Run Libre.fm OAuth authentication flow and save session key
     --rp-auth               Authenticate with Radio Paradise account
                              Enables user ratings, comments, favorites sync, and My Paradise channel
                              (optional — all features work without an RP account)

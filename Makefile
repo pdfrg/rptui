@@ -4,9 +4,15 @@ VERSION ?= dev
 BINARY := rptui
 MAIN_PKG := ./cmd/rptui
 
-# Last.fm API credentials - can be overridden or auto-loaded from .build-secrets
+# Last.fm / Libre.fm API credentials - can be overridden or auto-loaded from .build-secrets
 LASTFM_KEY ?=
 LASTFM_SECRET ?=
+LIBREFM_KEY ?=
+LIBREFM_SECRET ?=
+
+# Auto-load local build credentials (gitignored). The file uses `export VAR=value`
+# lines, which GNU Make reads as variables too.
+-include .build-secrets
 
 # Build ldflags
 LDFLAGS = -s -w -X main.Version=$(VERSION)
@@ -15,6 +21,12 @@ LDFLAGS = -s -w -X main.Version=$(VERSION)
 ifneq ($(LASTFM_KEY),)
 LDFLAGS += -X github.com/pdfrg/rptui/internal/api.LastFMAPIKey=$(LASTFM_KEY)
 LDFLAGS += -X github.com/pdfrg/rptui/internal/api.LastFMSharedSecret=$(LASTFM_SECRET)
+endif
+
+# If Libre.fm keys provided (or found in .build-secrets), embed them
+ifneq ($(LIBREFM_KEY),)
+LDFLAGS += -X github.com/pdfrg/rptui/internal/api.LibreFMAPIKey=$(LIBREFM_KEY)
+LDFLAGS += -X github.com/pdfrg/rptui/internal/api.LibreFMSharedSecret=$(LIBREFM_SECRET)
 endif
 
 build:
@@ -55,4 +67,4 @@ test:
 	go test ./...
 
 run:
-	go run $(MAIN_PKG)
+	go run -ldflags "$(LDFLAGS)" $(MAIN_PKG)

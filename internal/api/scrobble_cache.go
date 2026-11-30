@@ -15,7 +15,7 @@ type ScrobbleEntry struct {
 	Album        string `json:"album,omitempty"`
 	DurationSecs int    `json:"duration_secs"`
 	Timestamp    int64  `json:"timestamp"`
-	Service      string `json:"service"` // "fm" or "lb"
+	Service      string `json:"service"` // "fm", "lf", or "lb"
 }
 
 // ScrobbleCache manages a disk-backed queue of failed scrobbles.

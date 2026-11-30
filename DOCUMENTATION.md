@@ -41,7 +41,8 @@ SLEEP TIMER / ALARM:
                             App starts at specified time
 ACTIONS:
   --audio-forward    Forward audio to client over SSH (requires ssh_audio_server in config)
-  --lastfm-auth Run Last.fm OAuth authentication flow and save session key
+  --lastfm-auth        Run Last.fm OAuth authentication flow and save session key
+  --librefm-auth       Run Libre.fm OAuth authentication flow and save session key
 --rp-auth              Authenticate with Radio Paradise account
                        Enables user ratings, comments, favorites sync, and My Paradise channel
                        (optional — all features work without an RP account)
@@ -127,6 +128,15 @@ On Linux, the config file generally is located at `~/.config/rptui/config.toml`.
 |---------|------|-------------|
 | `lastfm.enabled` | bool | Enable Last.fm scrobbling |
 | `lastfm.session_key` | string | Session key from `rptui --lastfm-auth` |
+
+### Libre.fm Scrobbling
+
+| Setting | Type | Description |
+|---------|------|-------------|
+| `librefm.enabled` | bool | Enable Libre.fm scrobbling |
+| `librefm.session_key` | string | Session key from `rptui --librefm-auth` |
+| `librefm.api_key` | string | Optional app API key override (default: built-in value) |
+| `librefm.shared_secret` | string | Optional app shared secret override (default: built-in value) |
 
 ### ListenBrainz Scrobbling
 
@@ -411,11 +421,11 @@ You may choose to play or enqueue favorites anytime from the `Manage` modal.
 <12>: Number of favorites remaining to auto-queue (no repeats).  When all are used (value = 0), favorites will be re-shuffled and re-enabled.
 
 
-`[fm], [lb], or [fm][lb]`
+`[fm], [lf], [lb], or any combination`
 
 Only visible in the footer when scrobbling is enabled and successfully authorized.
 At song completion, will display in accent color for 5 seconds on success, flash 5 seconds on failure.  Check log on failure.
-When both configured, each updates independently.
+When multiple services are configured, each updates independently.
 
 `[L]`
 
@@ -444,11 +454,42 @@ Will open default browser to Last.fm login page to authorize app.
 Session key will be automatically added to rptui config file.
 Session key does not expire.
 
+If you build locally with `make build`, API keys in `.build-secrets` are
+automatically embedded. The file is gitignored and uses shell syntax:
+
+```bash
+# .build-secrets
+export LASTFM_KEY=your-lastfm-api-key
+export LASTFM_SECRET=your-lastfm-shared-secret
+export LIBREFM_KEY=your-librefm-api-key
+export LIBREFM_SECRET=your-librefm-shared-secret
+```
+
+If a service is enabled in the config but its credentials were not compiled in,
+rptui logs a warning at startup and shows a status message.
+
+**Libre.fm**: Libre.fm exposes a Last.fm-compatible API.
+
+1. Get an API key and shared secret at [libre.fm/api-keys.php](https://libre.fm/api-keys.php).
+2. Either embed them at build time (see `.build-secrets` above) or set them in the config file -- no rebuild needed:
+
+```toml
+[librefm]
+enabled = true
+api_key = "your-32-char-api-key"
+shared_secret = "your-shared-secret"
+```
+
+3. Run `rptui --librefm-auth`. Will open the default browser to the Libre.fm
+   authorization page. The session key is saved to the config file.
+
 **ListenBrainz**: Get a free token from https://listenbrainz.org/settings/
 
 Set via config file:
 ```toml
-listenbrainz_token = "your-token"
+[listenbrainz]
+enabled = true
+token = "your-token"
 ```
 
 ## DJ Speech Skipping (Optional)

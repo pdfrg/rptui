@@ -25,10 +25,16 @@ func init() {
 	scrobbleLogger = loginit.InitLogger("[SCROBBLE] ")
 }
 
-// LastFMAPIKey and LastFMSharedSecret are injected at build time via -ldflags.
-// For development, register your own Last.fm API app and set these.
-var LastFMAPIKey = ""
-var LastFMSharedSecret = ""
+// LastFMAPIKey, LastFMSharedSecret, LibreFMAPIKey and LibreFMSharedSecret are
+// injected at build time via -ldflags. Libre.fm credentials can additionally be
+// overridden in the config file, so self-builders can use their own API key
+// without rebuilding.
+var (
+	LastFMAPIKey        = ""
+	LastFMSharedSecret  = ""
+	LibreFMAPIKey       = ""
+	LibreFMSharedSecret = ""
+)
 
 // ScrobbleClient defines the interface for scrobble service clients.
 type ScrobbleClient interface {
@@ -44,10 +50,22 @@ type ScrobbleClient interface {
 	ShortName() string
 }
 
+// ScrobbleIssue describes an enabled scrobble service that could not be
+// initialized, along with the reason why.
+type ScrobbleIssue struct {
+	Service string
+	Reason  string
+}
+
+func (i ScrobbleIssue) String() string {
+	return i.Service + " (" + i.Reason + ")"
+}
+
 // Scrobbler manages all configured scrobble clients.
 type Scrobbler struct {
 	clients []ScrobbleClient
 	cache   *ScrobbleCache
+	issues  []ScrobbleIssue
 }
 
 // NewScrobbler creates a new Scrobbler from the given config.
@@ -56,6 +74,7 @@ func NewScrobbler(cfg *config.Config) *Scrobbler {
 	cache := NewScrobbleCache(cacheDir)
 
 	var clients []ScrobbleClient
+	var issues []ScrobbleIssue
 
 	if cfg.LastFM.Enabled {
 		client := NewLastFMClient(LastFMAPIKey, LastFMSharedSecret, cfg.LastFM.SessionKey)
@@ -64,6 +83,29 @@ func NewScrobbler(cfg *config.Config) *Scrobbler {
 			scrobbleLogger.Printf("Last.fm enabled")
 		} else {
 			scrobbleLogger.Printf("Last.fm configured but API key/secret missing (rebuild with -ldflags)")
+			issues = append(issues, ScrobbleIssue{Service: "Last.fm", Reason: "API key/secret not built in"})
+		}
+	}
+	if cfg.LibreFM.Enabled {
+		apiKey := cfg.LibreFM.APIKey
+		if apiKey == "" {
+			apiKey = LibreFMAPIKey
+		}
+		sharedSecret := cfg.LibreFM.SharedSecret
+		if sharedSecret == "" {
+			sharedSecret = LibreFMSharedSecret
+		}
+		client := NewLibreFMClient(apiKey, sharedSecret, cfg.LibreFM.SessionKey)
+		if client.Enabled() {
+			clients = append(clients, client)
+			scrobbleLogger.Printf("Libre.fm enabled")
+		} else {
+			reason := "session key missing - run 'rptui --librefm-auth'"
+			if apiKey == "" || sharedSecret == "" {
+				reason = "API key/secret missing"
+			}
+			scrobbleLogger.Printf("Libre.fm configured but unavailable: %s", reason)
+			issues = append(issues, ScrobbleIssue{Service: "Libre.fm", Reason: reason})
 		}
 	}
 	if cfg.ListenBrainz.Enabled && cfg.ListenBrainz.Token != "" {
@@ -75,7 +117,13 @@ func NewScrobbler(cfg *config.Config) *Scrobbler {
 	return &Scrobbler{
 		clients: clients,
 		cache:   cache,
+		issues:  issues,
 	}
+}
+
+// Issues returns enabled services that failed to initialize.
+func (s *Scrobbler) Issues() []ScrobbleIssue {
+	return s.issues
 }
 
 // Enabled returns true if any scrobble client is configured.
@@ -210,19 +258,54 @@ func (s *Scrobbler) drainCache(ctx context.Context) {
 	}
 }
 
-// --- Last.fm Client ---
+// --- Audioscrobbler-compatible clients (Last.fm, Libre.fm) ---
 
-// LastFMClient implements ScrobbleClient for Last.fm.
-type LastFMClient struct {
+const (
+	lastFMAPIBase     = "https://ws.audioscrobbler.com/2.0/"
+	lastFMAuthBase    = "https://www.last.fm/api/auth/"
+	libreFMAPIBase    = "https://libre.fm/2.0/"
+	libreFMAuthBase   = "https://libre.fm/api/auth/"
+	scrobbleUserAgent = "rptui/1.0 (+https://github.com/pdfrg/rptui)"
+)
+
+// scrobbleService describes a Last.fm-compatible (Audioscrobbler 2.0) service.
+type scrobbleService struct {
+	name      string
+	shortName string
+	apiBase   string
+	authBase  string
+	// chosenByUser indicates whether the service supports the chosenByUser
+	// parameter (Last.fm does; Libre.fm ignores or rejects unknown params).
+	chosenByUser bool
+}
+
+var (
+	lastFMService  = scrobbleService{"last.fm", "fm", lastFMAPIBase, lastFMAuthBase, true}
+	libreFMService = scrobbleService{"libre.fm", "lf", libreFMAPIBase, libreFMAuthBase, false}
+)
+
+// AudioscrobblerClient implements ScrobbleClient for any Last.fm-compatible API.
+type AudioscrobblerClient struct {
+	service      scrobbleService
 	apiKey       string
 	sharedSecret string
 	sessionKey   string
 	httpClient   *http.Client
 }
 
-// NewLastFMClient creates a new Last.fm scrobble client.
-func NewLastFMClient(apiKey, sharedSecret, sessionKey string) *LastFMClient {
-	return &LastFMClient{
+// NewLastFMClient creates a Last.fm scrobble client.
+func NewLastFMClient(apiKey, sharedSecret, sessionKey string) *AudioscrobblerClient {
+	return newAudioscrobblerClient(lastFMService, apiKey, sharedSecret, sessionKey)
+}
+
+// NewLibreFMClient creates a Libre.fm scrobble client.
+func NewLibreFMClient(apiKey, sharedSecret, sessionKey string) *AudioscrobblerClient {
+	return newAudioscrobblerClient(libreFMService, apiKey, sharedSecret, sessionKey)
+}
+
+func newAudioscrobblerClient(service scrobbleService, apiKey, sharedSecret, sessionKey string) *AudioscrobblerClient {
+	return &AudioscrobblerClient{
+		service:      service,
 		apiKey:       apiKey,
 		sharedSecret: sharedSecret,
 		sessionKey:   sessionKey,
@@ -230,14 +313,14 @@ func NewLastFMClient(apiKey, sharedSecret, sessionKey string) *LastFMClient {
 	}
 }
 
-func (c *LastFMClient) Enabled() bool {
+func (c *AudioscrobblerClient) Enabled() bool {
 	return c.apiKey != "" && c.sharedSecret != "" && c.sessionKey != ""
 }
 
-func (c *LastFMClient) Name() string      { return "last.fm" }
-func (c *LastFMClient) ShortName() string { return "fm" }
+func (c *AudioscrobblerClient) Name() string      { return c.service.name }
+func (c *AudioscrobblerClient) ShortName() string { return c.service.shortName }
 
-func (c *LastFMClient) SendNowPlaying(ctx context.Context, song models.Song) error {
+func (c *AudioscrobblerClient) SendNowPlaying(ctx context.Context, song models.Song) error {
 	if !c.Enabled() {
 		return nil
 	}
@@ -255,19 +338,21 @@ func (c *LastFMClient) SendNowPlaying(ctx context.Context, song models.Song) err
 	return c.postSigned(params)
 }
 
-func (c *LastFMClient) Scrobble(ctx context.Context, song models.Song, startTime time.Time) error {
+func (c *AudioscrobblerClient) Scrobble(ctx context.Context, song models.Song, startTime time.Time) error {
 	if !c.Enabled() {
 		return nil
 	}
 	params := map[string]string{
-		"method":       "track.scrobble",
-		"artist":       song.Artist,
-		"track":        song.Title,
-		"album":        song.Album,
-		"timestamp":    strconv.FormatInt(startTime.Unix(), 10),
-		"chosenByUser": "0", // radio stream, not user-chosen
-		"api_key":      c.apiKey,
-		"sk":           c.sessionKey,
+		"method":    "track.scrobble",
+		"artist":    song.Artist,
+		"track":     song.Title,
+		"album":     song.Album,
+		"timestamp": strconv.FormatInt(startTime.Unix(), 10),
+		"api_key":   c.apiKey,
+		"sk":        c.sessionKey,
+	}
+	if c.service.chosenByUser {
+		params["chosenByUser"] = "0" // radio stream, not user-chosen
 	}
 	if song.Duration > 0 {
 		params["duration"] = strconv.FormatInt(song.Duration/1000, 10)
@@ -275,10 +360,9 @@ func (c *LastFMClient) Scrobble(ctx context.Context, song models.Song, startTime
 	return c.postSigned(params)
 }
 
-// postSigned signs the params and POSTs to the Last.fm API.
-func (c *LastFMClient) postSigned(params map[string]string) error {
-	sig := c.sign(params)
-	params["api_sig"] = sig
+// postSigned signs the params and POSTs to the service API.
+func (c *AudioscrobblerClient) postSigned(params map[string]string) error {
+	params["api_sig"] = signScrobbleParams(params, c.sharedSecret)
 	params["format"] = "json"
 
 	form := url.Values{}
@@ -286,15 +370,22 @@ func (c *LastFMClient) postSigned(params map[string]string) error {
 		form.Set(k, v)
 	}
 
-	resp, err := c.httpClient.PostForm("https://ws.audioscrobbler.com/2.0/", form)
+	req, err := http.NewRequest("POST", c.service.apiBase, strings.NewReader(form.Encode()))
 	if err != nil {
-		return fmt.Errorf("last.fm request failed: %w", err)
+		return fmt.Errorf("%s request failed: %w", c.service.name, err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("User-Agent", scrobbleUserAgent)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("%s request failed: %w", c.service.name, err)
 	}
 	defer resp.Body.Close()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return fmt.Errorf("failed to read last.fm response: %w", err)
+		return fmt.Errorf("failed to read %s response: %w", c.service.name, err)
 	}
 
 	// Check for error response
@@ -304,15 +395,16 @@ func (c *LastFMClient) postSigned(params map[string]string) error {
 	}
 	if err := json.Unmarshal(body, &result); err == nil && result.Error != 0 {
 		// Error 9 = invalid session key, re-auth needed
-		return fmt.Errorf("last.fm error %d: %s", result.Error, result.Message)
+		return fmt.Errorf("%s error %d: %s", c.service.name, result.Error, result.Message)
 	}
 
-	scrobbleLogger.Printf("Last.fm %s response: %s", params["method"], string(body))
+	scrobbleLogger.Printf("%s %s response: %s", c.service.name, params["method"], string(body))
 	return nil
 }
 
-// sign creates an API method signature for Last.fm.
-func (c *LastFMClient) sign(params map[string]string) string {
+// signScrobbleParams creates an Audioscrobbler API signature: the md5 of the
+// alphabetically sorted key/value concatenation plus the shared secret.
+func signScrobbleParams(params map[string]string, sharedSecret string) string {
 	// Sort parameter names alphabetically
 	keys := make([]string, 0, len(params))
 	for k := range params {
@@ -326,7 +418,7 @@ func (c *LastFMClient) sign(params map[string]string) string {
 		sb.WriteString(k)
 		sb.WriteString(params[k])
 	}
-	sb.WriteString(c.sharedSecret)
+	sb.WriteString(sharedSecret)
 
 	hash := md5.Sum([]byte(sb.String()))
 	return fmt.Sprintf("%x", hash)
@@ -406,6 +498,7 @@ func (c *ListenBrainzClient) submit(payload lbPayload) error {
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Token "+c.token)
+	req.Header.Set("User-Agent", scrobbleUserAgent)
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {

@@ -709,6 +709,21 @@ func NewModel(cfg *config.Config, theme *config.ColorTheme, startJukebox bool, l
 		m.statusIsError = true
 	}
 
+	// Warn when a scrobble service is enabled but cannot be initialized
+	// (typically a build without embedded API credentials).
+	if issues := scrobbler.Issues(); len(issues) > 0 {
+		parts := make([]string, 0, len(issues))
+		for _, issue := range issues {
+			parts = append(parts, fmt.Sprintf("%s unavailable: %s", issue.Service, issue.Reason))
+		}
+		msg := strings.Join(parts, "; ")
+		logger.Printf("Scrobble unavailable: %s", msg)
+		if m.statusMsg == "" {
+			m.statusMsg = msg
+			m.statusIsError = true
+		}
+	}
+
 	// Determine layout mode
 	layoutMode := LayoutLarge
 	switch cfg.Layout {

@@ -37,7 +37,7 @@ While Radio Paradise offers the absolute best internet radio stations, human-cur
 - **Album Art**: Smart terminal support via [go-termimg](https://github.com/blacktop/go-termimg) (Kitty, iTerm2, Sixel, Unicode fallback).  Terminals with Kitty image protocol support recommended (Kitty, Ghostty, and Rio all work perfectly).
 - **SSH & tmux Compatible**: Full Kitty image protocol support over SSH connections and inside tmux sessions (DCS passthrough). Audio forwarding via `--audio-forward` redirects playback to your local machine.
 - **Visualizations**: 9 real-time audio visualizations (bars, braille, braille bars, wave, rain, stars, binary, segmented, classic peak).  Full terminal window toggle, true fullscreen when terminal maximized.
-- **Scrobbling**: [Last.fm](https://www.last.fm/) and [ListenBrainz](https://listenbrainz.org/) support.
+- **Scrobbling**: [Last.fm](https://www.last.fm/), [Libre.fm](https://libre.fm/), and [ListenBrainz](https://listenbrainz.org/) support.
 - **Themes**: Automatic current Omarchy theme detection with live-reloads, 6 built-in themes, and custom colors.toml support.  Smart parsing of Omarchy themes for optimum color choices (tested on 70 themes).  Option to disable theme background or themes entirely to use your own terminal palette.
 - **Jukebox Mode**: Random play all favorites, optional re-shuffle and repeat all for endless playback.  Works offline.
 - **Offline Mode**: Cache any station for any duration.  Playback anytime, even while offline.  Album art included.
@@ -128,7 +128,7 @@ go build -o rptui ./cmd/rptui
 
 Both `go install` and `go build` work for basic usage. See [DOCUMENTATION.md](DOCUMENTATION.md) for optional scrobbling setup.
 
-Pre-built binaries for Linux, Windows, and MacOS with Last.fm support baked-in are downloadable from releases. Only a Last.fm user account is required. See DOCUMENTATION.md / Scrobbling for details.
+Pre-built binaries for Linux, Windows, and MacOS with Last.fm and Libre.fm support baked-in are downloadable from releases. Only a user account is required. See DOCUMENTATION.md / Scrobbling for details. Libre.fm credentials can also be supplied in the config file, so self-builders do not need to rebuild.
 
 ### Arch Linux and Arch-based distros (CachyOS, Omarchy, EndeavourOS, Manjaro, etc.)
 

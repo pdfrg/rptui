@@ -9,7 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Libre.fm scrobbling**: Libre.fm support via its Last.fm-compatible API, with the `--librefm-auth` flow, a `[librefm]` config section (`enabled`, `session_key`, optional `api_key`/`shared_secret` overrides), a `[lf]` footer indicator, and shared Audioscrobbler client code for Last.fm and Libre.fm
 - **ParaSoul station**: Added Radio Paradise's ParaSoul station (channel 13) with the `8` hotkey, Options station picker, CLI support (`--station parasoul`), and documentation updates
+
+### Fixed
+
+- **Local builds missing Last.fm credentials**: `make build` and `make run` now automatically load `.build-secrets`, so Last.fm API keys are embedded without exporting environment variables; missing credentials are reported with a startup status message instead of only a log line
+- **User-Agent for scrobble APIs**: Scrobble requests now send `rptui/1.0 (+https://github.com/pdfrg/rptui)` instead of Go's default agent (avoids Cloudflare blocks on Libre.fm)
 
 ## [v1.4.0] - 2026-11-11
 
