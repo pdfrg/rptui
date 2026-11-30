@@ -243,7 +243,8 @@ func (h Footer) foregroundStyle() lipgloss.Style {
 
 // View renders the footer (two lines: controls + stations)
 func (h Footer) View() string {
-	renderLine := func(bindings []KeyBinding) string {
+	// renderBindings renders key bindings without centering.
+	renderBindings := func(bindings []KeyBinding) string {
 		var parts []string
 		for _, kb := range bindings {
 			if kb.Key == "L" && !h.lidarrConfigured {
@@ -265,9 +266,12 @@ func (h Footer) View() string {
 			}
 		}
 
-		content := strings.Join(parts, "  ")
+		return strings.Join(parts, "  ")
+	}
 
-		// Only center if width is set and content is narrower than width
+	// center pads content on the left so it is centered within the footer width.
+	// Only centers when width is set and content is narrower than the width.
+	center := func(content string) string {
 		if h.width > 0 {
 			contentWidth := lipgloss.Width(content)
 			if h.width > contentWidth {
@@ -275,8 +279,26 @@ func (h Footer) View() string {
 				content = strings.Repeat(" ", padding) + content
 			}
 		}
-
 		return content
+	}
+
+	// indicators returns the trailing status indicators (scrobble services,
+	// Lidarr) with a leading space, or an empty string.
+	indicators := func() string {
+		var sb strings.Builder
+		if ind := h.scrobbleIndicator(); ind != "" {
+			sb.WriteString(" ")
+			sb.WriteString(ind)
+		}
+		if ind := h.lidarrIndicator(); ind != "" {
+			sb.WriteString(" ")
+			sb.WriteString(ind)
+		}
+		return sb.String()
+	}
+
+	renderLine := func(bindings []KeyBinding) string {
+		return center(renderBindings(bindings))
 	}
 
 	if h.miniMode {
@@ -284,17 +306,12 @@ func (h Footer) View() string {
 		return "\n" + line
 	}
 
-	stationLine := renderLine(h.stationKeys)
 	controlsLine := renderLine(h.keys)
 
 	if h.jukeboxMode {
-		jukeLine := renderLine(h.jukeKeys)
-		if ind := h.scrobbleIndicator(); ind != "" {
-			jukeLine += " " + ind
-		}
-		if ind := h.lidarrIndicator(); ind != "" {
-			jukeLine += " " + ind
-		}
+		// Center the keys together with the indicators so they do not
+		// overflow the right edge on narrow terminals.
+		jukeLine := center(renderBindings(h.jukeKeys) + indicators())
 		return "\n" + jukeLine
 	}
 
@@ -303,13 +320,9 @@ func (h Footer) View() string {
 		return "\n" + offlineLine
 	}
 
-	// Append scrobble indicator right after station line in normal mode
-	if ind := h.scrobbleIndicator(); ind != "" {
-		stationLine += " " + ind
-	}
-	if ind := h.lidarrIndicator(); ind != "" {
-		stationLine += " " + ind
-	}
+	// Center the station keys together with the indicators: centering the keys
+	// alone and appending indicators afterwards pushes them past the right edge.
+	stationLine := center(renderBindings(h.stationKeys) + indicators())
 
 	return stationLine + "\n" + controlsLine
 }

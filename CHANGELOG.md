@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Local builds missing Last.fm credentials**: `make build` and `make run` now automatically load `.build-secrets`, so Last.fm API keys are embedded without exporting environment variables; missing credentials are reported with a startup status message instead of only a log line
 - **User-Agent for scrobble APIs**: Scrobble requests now send `rptui/1.0 (+https://github.com/pdfrg/rptui)` instead of Go's default agent (avoids Cloudflare blocks on Libre.fm)
+- **Footer centering**: The station line is now centered together with the scrobble/Lidarr indicators, instead of centering the station keys first and appending indicators afterwards, which pushed them past the right edge of the terminal
 
 ## [v1.4.0] - 2026-11-11
 
