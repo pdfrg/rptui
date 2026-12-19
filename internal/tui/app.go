@@ -433,6 +433,16 @@ type Model struct {
 	sshAudioPromptActive bool // whether SSH audio info prompt is showing
 }
 
+// newMPVBackend creates the MPV backend for a new model.
+func newMPVBackend(cfg *config.Config, audioForward bool) *mpv.MPVBackend {
+	backend := mpv.NewMPVBackend()
+	if audioForward && cfg.Audio.SSHAudioServer != "" {
+		backend.SetPulseServer(cfg.Audio.SSHAudioServer)
+		logger.Printf("SSH audio forwarding: PULSE_SERVER=%s", cfg.Audio.SSHAudioServer)
+	}
+	return backend
+}
+
 // NewModel creates a new TUI model
 func NewModel(cfg *config.Config, theme *config.ColorTheme, startJukebox bool, layoutOverride string, sleepTimerDuration time.Duration, audioForward bool) *Model {
 	styles := config.NewThemeStyles(theme, cfg.TransparentBackground, cfg.DisableTheme, cfg.TerminalPalette)
@@ -585,11 +595,7 @@ func NewModel(cfg *config.Config, theme *config.ColorTheme, startJukebox bool, l
 	if lidarrClient.IsConfigured() {
 		logger.Printf("Lidarr API: configured (%s)", cfg.Lidarr.URL)
 	}
-	mpvBackend := mpv.NewMPVBackend()
-	if audioForward && cfg.Audio.SSHAudioServer != "" {
-		mpvBackend.SetPulseServer(cfg.Audio.SSHAudioServer)
-		logger.Printf("SSH audio forwarding: PULSE_SERVER=%s", cfg.Audio.SSHAudioServer)
-	}
+	mpvBackend := newMPVBackend(cfg, audioForward)
 	cacheManager := cache.NewCacheManager(
 		cfg.GetFavoritesDir(),
 		cfg.GetBlocklistDir(),
@@ -847,11 +853,7 @@ func NewOfflineModel(cfg *config.Config, theme *config.ColorTheme, songs []cache
 	musicbrainzClient := api.NewMusicBrainzClient()
 	theaudiodbClient := api.NewTheAudioDBClient()
 	lidarrClient := api.NewLidarrClient(cfg.Lidarr.URL, cfg.Lidarr.APIKey, cfg.Lidarr.Enabled)
-	mpvBackend := mpv.NewMPVBackend()
-	if audioForward && cfg.Audio.SSHAudioServer != "" {
-		mpvBackend.SetPulseServer(cfg.Audio.SSHAudioServer)
-		logger.Printf("SSH audio forwarding: PULSE_SERVER=%s", cfg.Audio.SSHAudioServer)
-	}
+	mpvBackend := newMPVBackend(cfg, audioForward)
 	cacheManager := cache.NewCacheManager(
 		cfg.GetFavoritesDir(),
 		cfg.GetBlocklistDir(),
