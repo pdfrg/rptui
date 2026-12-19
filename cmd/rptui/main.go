@@ -44,6 +44,7 @@ func main() {
 	sleepTimerDuration := time.Duration(0)
 	alarmTime := time.Time{}
 	setupDJSkip := false
+	pausedFlag := false
 
 	args := os.Args[1:]
 
@@ -69,6 +70,8 @@ func main() {
 			jukeboxMode = true
 		case "--audio-forward":
 			audioForward = true
+		case "--paused":
+			pausedFlag = true
 		case "--layout":
 			if i+1 < len(args) {
 				layoutOverride = args[i+1]
@@ -140,6 +143,11 @@ func main() {
 		}
 	}
 
+	if pausedFlag && !alarmTime.IsZero() {
+		fmt.Fprintf(os.Stderr, "Error: --paused cannot be combined with --alarm\n")
+		os.Exit(1)
+	}
+
 	// Handle management commands first
 	if listCaches {
 		handleListCaches()
@@ -159,7 +167,7 @@ func main() {
 
 	// Handle offline playback mode
 	if offlineMode {
-		handleOfflineMode(offlineCacheName, layoutOverride, audioForward)
+		handleOfflineMode(offlineCacheName, layoutOverride, audioForward, pausedFlag)
 		return
 	}
 
@@ -233,7 +241,8 @@ func main() {
 		// After alarm fires, proceed to normal TUI
 	}
 
-	m := tui.NewModel(cfg, theme, jukeboxMode, layoutOverride, sleepTimerDuration, audioForward)
+	startPaused := (cfg.StartPaused || pausedFlag) && alarmTime.IsZero()
+	m := tui.NewModel(cfg, theme, jukeboxMode, layoutOverride, sleepTimerDuration, audioForward, startPaused)
 
 	p := tea.NewProgram(m)
 	if _, err := p.Run(); err != nil {
@@ -653,7 +662,7 @@ func checkMpvPulseSupport() error {
 }
 
 // handleOfflineMode handles the --offline playback mode
-func handleOfflineMode(cacheName string, layoutOverride string, audioForward bool) {
+func handleOfflineMode(cacheName string, layoutOverride string, audioForward bool, pausedFlag bool) {
 	cfg, err := config.NewConfig()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error loading config: %v\n", err)
@@ -746,7 +755,8 @@ func handleOfflineMode(cacheName string, layoutOverride string, audioForward boo
 	}
 
 	// Launch TUI in offline mode
-	m := tui.NewOfflineModel(cfg, theme, songs, cacheName, layoutOverride, audioForward)
+	startPaused := cfg.StartPaused || pausedFlag
+	m := tui.NewOfflineModel(cfg, theme, songs, cacheName, layoutOverride, audioForward, startPaused)
 
 	p := tea.NewProgram(m)
 	if _, err := p.Run(); err != nil {
@@ -818,6 +828,8 @@ FLAGS:
     -h, --help              Show this help message and exit
     -v, --version           Show version information and exit
     -j, --jukebox           Launch in jukebox mode (random favorites playback)
+        --paused            Load the stream without starting playback
+                            Press space or a media play key to start listening
         --layout LAYOUT     Set UI layout: large, medium, compact, narrow
                              large: full layout with all elements (default)
                              medium: no bottom view (no playlist/lyrics/visualizer)
@@ -861,6 +873,7 @@ ACTIONS:
 EXAMPLES:
     rptui                   Launch with default settings
     rptui -j                Launch in jukebox mode
+    rptui --paused          Launch without starting playback (e.g., for autostart)
     rptui --cache 4h        Record 4 hours of current station/bitrate
     rptui --offline         Play back a previously recorded cache
     rptui --list-caches     See what caches are available

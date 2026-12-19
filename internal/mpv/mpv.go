@@ -36,6 +36,7 @@ type MPVBackend struct {
 	socketPath           string
 	socketTimeout        time.Duration
 	pulseServer          string
+	startPaused          bool
 }
 
 // PlaybackPosition holds time and percent position
@@ -89,6 +90,14 @@ func (m *MPVBackend) SetPulseServer(server string) {
 	m.pulseServer = server
 }
 
+// PauseNextStart makes the next Start launch MPV paused. It applies to that
+// one launch only, so later restarts (station changes, reconnects) play.
+func (m *MPVBackend) PauseNextStart() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.startPaused = true
+}
+
 // checkPulseServerReachable verifies the PULSE_SERVER tcp address is reachable.
 // It parses "tcp:host:port" and attempts a brief TCP connection.
 // Returns an error if the address is unreachable.
@@ -135,18 +144,9 @@ func (m *MPVBackend) Start(urls []string) error {
 		}
 	}
 
-	// Build MPV command
-	args := []string{
-		"--no-video",
-		"--force-window=no",
-		"--no-terminal",
-		"--gapless-audio=weak",
-		fmt.Sprintf("--input-ipc-server=%s", m.socketPath),
-	}
-	if m.pulseServer != "" {
-		args = append(args, "--ao=pulse")
-	}
-	args = append(args, urls...)
+	paused := m.startPaused
+	m.startPaused = false
+	args := buildArgs(m.socketPath, m.pulseServer != "", paused, urls)
 
 	logger.Printf("MPV Start: socket=%s, urls=%d", m.socketPath, len(urls))
 	for i, url := range urls {
@@ -194,8 +194,11 @@ func (m *MPVBackend) Start(urls []string) error {
 	}
 
 	m.currentURLs = urls
-	m.isPaused = false
+	m.isPaused = paused
 	m.pauseStartTime = time.Time{}
+	if paused {
+		m.pauseStartTime = time.Now()
+	}
 
 	// Reap the process in background so ProcessState is populated
 	// when MPV exits naturally (end of playlist). Without this,
@@ -219,6 +222,24 @@ func (m *MPVBackend) Start(urls []string) error {
 	}
 
 	return nil
+}
+
+// buildArgs returns the MPV command-line arguments for playing urls.
+func buildArgs(socketPath string, pulseOutput bool, paused bool, urls []string) []string {
+	args := []string{
+		"--no-video",
+		"--force-window=no",
+		"--no-terminal",
+		"--gapless-audio=weak",
+		fmt.Sprintf("--input-ipc-server=%s", socketPath),
+	}
+	if pulseOutput {
+		args = append(args, "--ao=pulse")
+	}
+	if paused {
+		args = append(args, "--pause")
+	}
+	return append(args, urls...)
 }
 
 // Stop stops playback

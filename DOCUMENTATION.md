@@ -12,6 +12,8 @@ FLAGS:
     -h, --help              Show this help message and exit
     -v, --version           Show version information and exit
     -j, --jukebox           Launch in jukebox mode (random favorites playback)
+        --paused            Load the stream without starting playback
+                            Press space or a media play key to start listening
         --layout LAYOUT     Set UI layout: large, medium, compact, narrow
                             large: full layout with all elements (default)
                             medium: no bottom view (no playlist/lyrics/visualizer)
@@ -54,6 +56,7 @@ ACTIONS:
 EXAMPLES:
     rptui                   Launch with default settings
     rptui -j                Launch in jukebox mode
+    rptui --paused          Launch without starting playback (e.g., for autostart)
     rptui --cache 4h        Record 4 hours of current station/bitrate
     rptui --offline         Play back a previously recorded cache
     rptui --list-caches     See what caches are available
@@ -88,6 +91,7 @@ On Linux, the config file generally is located at `~/.config/rptui/config.toml`.
 |---------|------|-------------|
 | `channel` | int | Default station (0=Main, 1=Mellow, 2=Rock, 3=Globe, 42=Serenity, 5=Beyond, 9=Velvet, 13=ParaSoul, 945=KFAT) |
 | `bitrate` | int | Audio quality (1=64k, 2=128k, 3=320k, 4=FLAC) |
+| `start_paused` | bool | Load the stream on startup without starting playback; press space or a media play key to listen. Same as `--paused`. Ignored with `--alarm` (default: false) |
 | `layout` | string | UI layout: `large`, `medium`, `compact`, `narrow` |
 | `force_protocol` | string | Force image protocol: `kitty`, `sixel`, `iterm2`, `halfblocks` (default: auto-detect) |
 | `show_album_art` | bool | Display album art (auto-fallback: kitty > iterm2 > sixel > unicode) |
@@ -357,6 +361,15 @@ windowrule = match:class rptui.narrow, size 370 750, float on, center on
 
 bindd = SUPER, R, rptui, exec, xdg-terminal-exec --app-id=rptui.large -e /path/to/rptui/rptui --layout large
 windowrule = match:class rptui.large, size 1150 850, float on, center on
+```
+
+**Start rptui with your session, without starting playback**
+
+Place in `~/.config/hypr/autostart.conf`. With `--paused`, rptui loads the stream and waits; press space (or a media play key) when you want to listen.
+Use `start_paused = true` in `config.toml` instead if every launch should start paused.
+
+```
+exec-once = xdg-terminal-exec --app-id=rptui.large -e /path/to/rptui/rptui --layout large --paused
 ```
 
 **Linux desktop integration (available from launchers and menus)**
