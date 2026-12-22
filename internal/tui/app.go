@@ -433,8 +433,22 @@ type Model struct {
 	sshAudioPromptActive bool // whether SSH audio info prompt is showing
 }
 
+// newMPVBackend creates the MPV backend for a new model.
+func newMPVBackend(cfg *config.Config, audioForward bool, startPaused bool) *mpv.MPVBackend {
+	backend := mpv.NewMPVBackend()
+	if audioForward && cfg.Audio.SSHAudioServer != "" {
+		backend.SetPulseServer(cfg.Audio.SSHAudioServer)
+		logger.Printf("SSH audio forwarding: PULSE_SERVER=%s", cfg.Audio.SSHAudioServer)
+	}
+	if startPaused {
+		backend.PauseNextStart()
+		logger.Printf("Start paused: playback waits for play/pause")
+	}
+	return backend
+}
+
 // NewModel creates a new TUI model
-func NewModel(cfg *config.Config, theme *config.ColorTheme, startJukebox bool, layoutOverride string, sleepTimerDuration time.Duration, audioForward bool) *Model {
+func NewModel(cfg *config.Config, theme *config.ColorTheme, startJukebox bool, layoutOverride string, sleepTimerDuration time.Duration, audioForward bool, startPaused bool) *Model {
 	styles := config.NewThemeStyles(theme, cfg.TransparentBackground, cfg.DisableTheme, cfg.TerminalPalette)
 
 	themeWatcher := config.NewThemeWatcher(cfg.ColorsFile)
@@ -585,11 +599,7 @@ func NewModel(cfg *config.Config, theme *config.ColorTheme, startJukebox bool, l
 	if lidarrClient.IsConfigured() {
 		logger.Printf("Lidarr API: configured (%s)", cfg.Lidarr.URL)
 	}
-	mpvBackend := mpv.NewMPVBackend()
-	if audioForward && cfg.Audio.SSHAudioServer != "" {
-		mpvBackend.SetPulseServer(cfg.Audio.SSHAudioServer)
-		logger.Printf("SSH audio forwarding: PULSE_SERVER=%s", cfg.Audio.SSHAudioServer)
-	}
+	mpvBackend := newMPVBackend(cfg, audioForward, startPaused)
 	cacheManager := cache.NewCacheManager(
 		cfg.GetFavoritesDir(),
 		cfg.GetBlocklistDir(),
@@ -676,6 +686,7 @@ func NewModel(cfg *config.Config, theme *config.ColorTheme, startJukebox bool, l
 		theaudiodbClient:       theaudiodbClient,
 		lidarrClient:           lidarrClient,
 		mpvBackend:             mpvBackend,
+		isPaused:               startPaused,
 		cacheManager:           cacheManager,
 		scrobbler:              scrobbler,
 		bottomViewMode:         ViewPlaylist,
@@ -774,7 +785,7 @@ func NewModel(cfg *config.Config, theme *config.ColorTheme, startJukebox bool, l
 }
 
 // NewOfflineModel creates a new TUI model for offline playback
-func NewOfflineModel(cfg *config.Config, theme *config.ColorTheme, songs []cache.CachedSong, cacheName string, layoutOverride string, audioForward bool) *Model {
+func NewOfflineModel(cfg *config.Config, theme *config.ColorTheme, songs []cache.CachedSong, cacheName string, layoutOverride string, audioForward bool, startPaused bool) *Model {
 	styles := config.NewThemeStyles(theme, cfg.TransparentBackground, cfg.DisableTheme, cfg.TerminalPalette)
 
 	themeWatcher := config.NewThemeWatcher(cfg.ColorsFile)
@@ -847,11 +858,7 @@ func NewOfflineModel(cfg *config.Config, theme *config.ColorTheme, songs []cache
 	musicbrainzClient := api.NewMusicBrainzClient()
 	theaudiodbClient := api.NewTheAudioDBClient()
 	lidarrClient := api.NewLidarrClient(cfg.Lidarr.URL, cfg.Lidarr.APIKey, cfg.Lidarr.Enabled)
-	mpvBackend := mpv.NewMPVBackend()
-	if audioForward && cfg.Audio.SSHAudioServer != "" {
-		mpvBackend.SetPulseServer(cfg.Audio.SSHAudioServer)
-		logger.Printf("SSH audio forwarding: PULSE_SERVER=%s", cfg.Audio.SSHAudioServer)
-	}
+	mpvBackend := newMPVBackend(cfg, audioForward, startPaused)
 	cacheManager := cache.NewCacheManager(
 		cfg.GetFavoritesDir(),
 		cfg.GetBlocklistDir(),
@@ -932,6 +939,7 @@ func NewOfflineModel(cfg *config.Config, theme *config.ColorTheme, songs []cache
 		theaudiodbClient:            theaudiodbClient,
 		lidarrClient:                lidarrClient,
 		mpvBackend:                  mpvBackend,
+		isPaused:                    startPaused,
 		cacheManager:                cacheManager,
 		scrobbler:                   scrobbler,
 		bottomViewMode:              ViewPlaylist,

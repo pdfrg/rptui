@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Start paused**: New `start_paused` config option and `--paused` flag load the stream on startup without starting playback, so rptui can autostart with the desktop session and wait for space or a media play key; `--alarm` always starts playing and rejects `--paused`
+
 ## [v1.5.0] - 2026-11-30
 
 ### Added

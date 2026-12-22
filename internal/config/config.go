@@ -38,6 +38,7 @@ type Config struct {
 	unsupportedChan       int
 	Channel               int    `toml:"channel" comment:"default station for new sessions\nchanges made in app are saved to file and retained on restart\n0=Main, 1=Mellow, 2=Rock, 3=Globe, 42=Serenity, 5=Beyond, 9=Velvet, 13=ParaSoul, 945=KFAT (default: 0)"`
 	Bitrate               int    `toml:"bitrate" comment:"1=64k AAC, 2=128k AAC, 3=320k AAC, 4=FLAC (default: 3)"`
+	StartPaused           bool   `toml:"start_paused" comment:"load the stream on startup without starting playback\npress space or a media play key to start listening\nignored with --alarm (default: false)"`
 	ShowAlbumArt          bool   `toml:"show_album_art" comment:"display album art for each song\nuses the best supported image protocol with auto fallback\nkitty > iterm2 > sixel > unicode (default: true)"`
 	CopyAlbumArt          bool   `toml:"copy_album_art" comment:"save album art to file, useful for desktop/statusbar widgets (default: false)"`
 	AlbumArtPath          string `toml:"album_art_path" comment:"file path for album art copy, needed if copy_album_art is true (default: /tmp/cover.jpg)"`
@@ -172,6 +173,7 @@ func DefaultConfig() *Config {
 	return &Config{
 		Channel:         0,
 		Bitrate:         3,
+		StartPaused:     false,
 		ShowAlbumArt:    true,
 		AlbumArtPath:    filepath.Join(os.TempDir(), "cover.jpg"),
 		CopyAlbumArt:    false,
